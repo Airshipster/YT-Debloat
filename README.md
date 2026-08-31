@@ -1,4 +1,10 @@
-﻿# yt-debloater
+# YT-Debloat
+
+<p align="center">
+  <img src="icons/icon128.png" width="96" height="96" alt="YT Debloat Logo" />
+</p>
+
+<h1 align="center">yt-debloat</h1>
 
 I got sick of sharing a 15-second YouTube video and sending my friends a link that looked like an entire encrypted nuclear launch code just because YouTube loves sticking `?si=tracker_garbage` and `&pp=more_garbage` at the end of every URL.
 
