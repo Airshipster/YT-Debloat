@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Debloater & Clutter Cleaner",
+  "name": "YT Debloater",
   "version": "1.0.0",
   "description": "Sanitizes YouTube URLs by removing tracking parameters and cleans up distracting UI elements like Shorts and Comments.",
   "permissions": ["storage"],
