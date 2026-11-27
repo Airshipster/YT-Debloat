@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "YT Debloater - Local Fix",
-  "version": "1.0.1",
-  "description": "Local YT Debloater build that also removes YouTube radio-start and playlist URL parameters.",
+  "name": "YT Debloater (Fork)",
+  "version": "1.0.2",
+  "description": "Fork of YT Debloater with start_radio URL cleanup.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://*.youtube.com/*",
