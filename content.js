@@ -4,7 +4,7 @@ const defaultSettings = {
   removePp: true,
   removeFeature: true,
   removeTime: false,
-  removePlaylist: false,
+  removePlaylist: true,
   removeOtherBloat: true,
   convertShortsToVideos: false,
   hideShorts: false,
@@ -130,6 +130,7 @@ function cleanUrl(urlString) {
       paramsToRemove.push('autoplay');
       paramsToRemove.push('mute');
       paramsToRemove.push('attr_tag');
+      paramsToRemove.push('start_radio');
     }
 
     paramsToRemove.forEach(param => {

@@ -75,6 +75,7 @@ function cleanUrlMock(urlString, settings) {
       paramsToRemove.push('autoplay');
       paramsToRemove.push('mute');
       paramsToRemove.push('attr_tag');
+      paramsToRemove.push('start_radio');
     }
 
     paramsToRemove.forEach(param => {
@@ -100,7 +101,7 @@ const testSettings = {
   removePp: true,
   removeFeature: true,
   removeTime: false, // Default is false
-  removePlaylist: false,
+  removePlaylist: true,
   removeOtherBloat: true,
   convertShortsToVideos: false
 };
@@ -147,7 +148,14 @@ assert.ok(!resPlaylist.url.includes('list='));
 assert.ok(!resPlaylist.url.includes('index='));
 console.log('✓ Playlist list/index removed.');
 
-// Test Case 5: Shorts conversion
+// Test Case 5: YouTube radio-start parameter is removed by default
+const urlRadio = 'https://www.youtube.com/watch?v=hv7xUKbKYTU&start_radio=1';
+const resRadio = cleanUrlMock(urlRadio, testSettings);
+assert.strictEqual(resRadio.changed, true);
+assert.strictEqual(resRadio.url, 'https://www.youtube.com/watch?v=hv7xUKbKYTU');
+console.log('✓ start_radio removed while preserving the video ID.');
+
+// Test Case 6: Shorts conversion
 const settingsWithShortsConversion = { ...testSettings, convertShortsToVideos: true };
 let urlShort = 'https://www.youtube.com/shorts/dQw4w9WgXcQ?si=tracker';
 let resShort = cleanUrlMock(urlShort, settingsWithShortsConversion);
@@ -159,7 +167,7 @@ assert.ok(resShort.url.includes('/watch?v=dQw4w9WgXcQ'));
 assert.ok(!resShort.url.includes('si='));
 console.log('✓ YouTube Shorts redirected to watch page with parameters cleaned.');
 
-// Test Case 6: Non-YouTube URL
+// Test Case 7: Non-YouTube URL
 let urlExternal = 'https://google.com/search?q=youtube&si=123';
 let resExternal = cleanUrlMock(urlExternal, testSettings);
 assert.strictEqual(resExternal.changed, false);

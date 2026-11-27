@@ -4,7 +4,7 @@ const defaultSettings = {
   removePp: true,
   removeFeature: true,
   removeTime: false,
-  removePlaylist: false,
+  removePlaylist: true,
   removeOtherBloat: true,
   convertShortsToVideos: false,
   hideShorts: false,

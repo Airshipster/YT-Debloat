@@ -10,6 +10,22 @@ I got sick of sharing a 15-second YouTube video and sending my friends a link th
 
 So I made this. It sits in your browser, strips out tracking junk automatically, converts annoying Shorts links back into normal video links if you want, and lets you hide annoying UI stuff (Shorts reels, comments, sidebar recommendations, end-screen clutter) when you just want to watch a video in peace.
 
+## Локальная сборка: удаление `start_radio`
+
+Это форк проекта [b00skit/YT-Debloat](https://github.com/b00skit/YT-Debloat). В исходной версии параметр YouTube `start_radio` оставался в адресе. Здесь он удаляется, когда включён переключатель **Strip Extra Bloat**. Параметры плейлиста `list` и `index` также удаляются; **Detach Playlists** включён по умолчанию. ID видео (`v`) и время начала (`t`) сохраняются.
+
+## Установка в Chrome
+
+1. Открой страницу этого форка на GitHub, нажми **Code** → **Download ZIP**.
+2. В Проводнике нажми правой кнопкой на скачанный ZIP и выбери **Извлечь все...**.
+3. Перемести распакованную папку в постоянное место, например `Документы\Chrome Extensions\YT-Debloater`. Не удаляй и не перемещай её после установки: Chrome загружает расширение из этой папки.
+4. Открой `chrome://extensions` и включи **Режим разработчика**.
+5. Нажми **Загрузить распакованное расширение** и выбери папку, внутри которой находится `manifest.json` (не ZIP-файл).
+6. Отключи установленную из магазина копию YT Debloater, но не удаляй её. Так расширения не будут одновременно обрабатывать одну ссылку.
+7. Обнови открытые вкладки YouTube. Для проверки открой ссылку с `&start_radio=1`: параметр должен исчезнуть, а `v=...` остаться.
+
+Эта локальная сборка не обновляется автоматически из Chrome Web Store. Для обновления скачай новую версию форка, распакуй её в постоянную папку и нажми **Обновить** на странице `chrome://extensions`.
+
 ---
 
 ## What it strips & blocks
