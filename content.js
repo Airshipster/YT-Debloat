@@ -151,6 +151,22 @@ function cleanUrl(urlString) {
   }
 }
 
+function publishClipboardSettings() {
+  window.postMessage({
+    source: 'yt-debloater',
+    type: 'settings',
+    settings: {
+      enabled: currentSettings.enabled,
+      removeSi: currentSettings.removeSi,
+      removePp: currentSettings.removePp,
+      removeFeature: currentSettings.removeFeature,
+      removeTime: currentSettings.removeTime,
+      removePlaylist: currentSettings.removePlaylist,
+      removeOtherBloat: currentSettings.removeOtherBloat
+    }
+  }, window.location.origin);
+}
+
 // Run checks on current URL
 function checkAndClean() {
   if (!currentSettings.enabled) return;
@@ -186,6 +202,7 @@ chrome.storage.local.get('settings', (data) => {
   if (data.settings) {
     currentSettings = { ...defaultSettings, ...data.settings };
   }
+  publishClipboardSettings();
   updateClutterStyles();
   checkAndClean();
 });
@@ -194,6 +211,7 @@ chrome.storage.local.get('settings', (data) => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === 'local' && changes.settings) {
     currentSettings = { ...defaultSettings, ...changes.settings.newValue };
+    publishClipboardSettings();
     updateClutterStyles();
     checkAndClean();
   }

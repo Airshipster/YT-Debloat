@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Debloater (Fork)",
-  "version": "1.0.2",
-  "description": "Fork of YT Debloater with start_radio URL cleanup.",
+  "version": "1.0.3",
+  "description": "YT Debloater (Fork): cleans copied YouTube video URLs.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://*.youtube.com/*",
@@ -29,7 +29,18 @@
     {
       "matches": [
         "https://*.youtube.com/*",
-        "https://youtube.com/*"
+        "https://youtube.com/*",
+        "https://youtu.be/*"
+      ],
+      "js": ["clipboard-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.youtube.com/*",
+        "https://youtube.com/*",
+        "https://youtu.be/*"
       ],
       "js": ["content.js"],
       "run_at": "document_start"

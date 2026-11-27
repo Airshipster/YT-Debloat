@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const vm = require('vm');
 
 console.log('=== Running YouTube Debloater Verification tests ===\n');
 
@@ -11,11 +12,17 @@ try {
   
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   console.log('✓ manifest.json parsed successfully.');
+
+  assert.ok(manifest.content_scripts.some((script) =>
+    script.world === 'MAIN' && script.js.includes('clipboard-main.js') &&
+    script.matches.includes('https://youtu.be/*')
+  ));
+  console.log('✓ Clipboard hook targets YouTube and youtu.be.');
   
   // Verify manifest files exist
   const filesToCheck = [
     manifest.background.service_worker,
-    ...manifest.content_scripts[0].js,
+    ...manifest.content_scripts.flatMap((script) => script.js || []),
     manifest.action.default_popup,
     manifest.action.default_icon['16'],
     manifest.action.default_icon['48'],
@@ -155,7 +162,75 @@ assert.strictEqual(resRadio.changed, true);
 assert.strictEqual(resRadio.url, 'https://www.youtube.com/watch?v=hv7xUKbKYTU');
 console.log('✓ start_radio removed while preserving the video ID.');
 
-// Test Case 6: Shorts conversion
+const shortPlaylistUrl = 'https://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ';
+const resShortPlaylist = cleanUrlMock(shortPlaylistUrl, testSettings);
+assert.strictEqual(resShortPlaylist.url, 'https://youtu.be/dQw4w9WgXcQ');
+console.log('✓ youtu.be playlist link reduces to the clean short URL.');
+
+const eventHandlers = {};
+let clipboardValue = '';
+const windowMock = {
+  location: { origin: 'https://www.youtube.com' },
+  addEventListener(type, handler) {
+    (eventHandlers[`window:${type}`] ||= []).push(handler);
+  }
+};
+const documentMock = {
+  addEventListener(type, handler) {
+    (eventHandlers[`document:${type}`] ||= []).push(handler);
+  }
+};
+const clipboardMock = {
+  writeText(value) {
+    clipboardValue = value;
+    return Promise.resolve();
+  }
+};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'clipboard-main.js'), 'utf8'), {
+  window: windowMock,
+  document: documentMock,
+  navigator: { clipboard: clipboardMock },
+  URL
+});
+
+clipboardMock.writeText(shortPlaylistUrl);
+assert.strictEqual(clipboardValue, 'https://youtu.be/dQw4w9WgXcQ');
+clipboardMock.writeText('https://youtu.be/dQw4w9WgXcQ?start_radio=1');
+assert.strictEqual(clipboardValue, 'https://youtu.be/dQw4w9WgXcQ');
+clipboardMock.writeText('https://youtu.be/dQw4w9WgXcQ?t=42');
+assert.strictEqual(clipboardValue, 'https://youtu.be/dQw4w9WgXcQ?t=42');
+
+const settingsMessage = eventHandlers['window:message'][0];
+settingsMessage({
+  source: windowMock,
+  origin: windowMock.location.origin,
+  data: { source: 'yt-debloater', type: 'settings', settings: { removePlaylist: false } }
+});
+clipboardMock.writeText(shortPlaylistUrl);
+assert.strictEqual(clipboardValue, shortPlaylistUrl);
+settingsMessage({
+  source: windowMock,
+  origin: windowMock.location.origin,
+  data: { source: 'yt-debloater', type: 'settings', settings: { removePlaylist: true } }
+});
+
+const copyData = new Map([['text/plain', shortPlaylistUrl]]);
+let copyPrevented = false;
+const copyEvent = {
+  clipboardData: {
+    getData(type) { return copyData.get(type) || ''; },
+    setData(type, value) { copyData.set(type, value); }
+  },
+  preventDefault() { copyPrevented = true; }
+};
+for (const handler of [...eventHandlers['document:copy'], ...eventHandlers['window:copy']]) {
+  handler(copyEvent);
+}
+assert.strictEqual(copyData.get('text/plain'), 'https://youtu.be/dQw4w9WgXcQ');
+assert.strictEqual(copyPrevented, true);
+console.log('✓ Clipboard API and copy-event links are cleaned.');
+
+// Test Case 7: Shorts conversion
 const settingsWithShortsConversion = { ...testSettings, convertShortsToVideos: true };
 let urlShort = 'https://www.youtube.com/shorts/dQw4w9WgXcQ?si=tracker';
 let resShort = cleanUrlMock(urlShort, settingsWithShortsConversion);
@@ -167,7 +242,7 @@ assert.ok(resShort.url.includes('/watch?v=dQw4w9WgXcQ'));
 assert.ok(!resShort.url.includes('si='));
 console.log('✓ YouTube Shorts redirected to watch page with parameters cleaned.');
 
-// Test Case 7: Non-YouTube URL
+// Test Case 8: Non-YouTube URL
 let urlExternal = 'https://google.com/search?q=youtube&si=123';
 let resExternal = cleanUrlMock(urlExternal, testSettings);
 assert.strictEqual(resExternal.changed, false);
