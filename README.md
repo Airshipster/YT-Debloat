@@ -8,7 +8,7 @@ A small personal fork of [b00skit/YT-Debloat](https://github.com/b00skit/YT-Debl
 - **Detach Playlists** is enabled by default, so `list` and `index` are removed.
 - The video ID (`v`) is preserved. Timestamps (`t`) remain unless the timestamp-removal option is enabled.
 
-No unrelated features or upstream branding have been added to this fork's README.
+The upstream extension features and assets are retained. Changes are limited to URL cleanup, its default settings, and this fork's installation notes.
 
 ## Original project
 
