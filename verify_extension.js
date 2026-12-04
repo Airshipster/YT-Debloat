@@ -13,6 +13,12 @@ try {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   console.log('✓ manifest.json parsed successfully.');
 
+  const contentScript = fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8');
+  assert.match(contentScript, /function cleanShareLinkField\(\)/);
+  assert.match(contentScript, /document\.addEventListener\('contextmenu', cleanShareLinkField, true\)/);
+  assert.match(contentScript, /document\.addEventListener\('click', cleanShareLinkField, true\)/);
+  console.log('✓ YouTube share URL field is cleaned before browser copy actions.');
+
   assert.ok(manifest.content_scripts.some((script) =>
     script.world === 'MAIN' && script.js.includes('clipboard-main.js') &&
     script.matches.includes('https://youtu.be/*')
@@ -102,7 +108,45 @@ function cleanUrlMock(urlString, settings) {
   }
 }
 
-// 3. Test Scenarios
+// 3. Exercise the actual page content script against YouTube's share URL field
+const shareField = { value: 'https://youtu.be/ZGVy50tzPDk?si=bZbfmt2TdOgLtVQc' };
+const pageListeners = {};
+const pageDocument = {
+  documentElement: { appendChild() {} },
+  createElement() { return { textContent: '' }; },
+  getElementById(id) { return id === 'share-url' ? shareField : null; },
+  addEventListener(type, handler) { pageListeners[type] = handler; }
+};
+const pageWindow = {
+  location: { href: 'https://www.youtube.com/watch?v=ZGVy50tzPDk', origin: 'https://www.youtube.com' },
+  history: { state: null, replaceState() {} },
+  addEventListener() {},
+  postMessage() {}
+};
+const pageChrome = {
+  storage: {
+    local: { get(key, callback) { callback({}); } },
+    onChanged: { addListener() {} }
+  },
+  runtime: { sendMessage() {} }
+};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'content.js'), 'utf8'), {
+  document: pageDocument,
+  window: pageWindow,
+  chrome: pageChrome,
+  URL,
+  setInterval() {},
+  console
+});
+assert.strictEqual(shareField.value, 'https://youtu.be/ZGVy50tzPDk');
+for (const eventType of ['click', 'contextmenu', 'focusin']) {
+  shareField.value = 'https://youtu.be/ZGVy50tzPDk?si=bZbfmt2TdOgLtVQc';
+  pageListeners[eventType]({});
+  assert.strictEqual(shareField.value, 'https://youtu.be/ZGVy50tzPDk');
+}
+console.log('✓ Actual content script cleans YouTube share field before browser copy actions.');
+
+// 4. Test Scenarios
 const testSettings = {
   removeSi: true,
   removePp: true,
@@ -236,6 +280,8 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'clipboard-main.js'), 'u
 
 clipboardMock.writeText(shortPlaylistUrl);
 assert.strictEqual(clipboardValue, 'https://youtu.be/dQw4w9WgXcQ');
+clipboardMock.writeText('https://youtu.be/ZGVy50tzPDk?si=bZbfmt2TdOgLtVQc');
+assert.strictEqual(clipboardValue, 'https://youtu.be/ZGVy50tzPDk');
 clipboardMock.writeText('https://youtu.be/dQw4w9WgXcQ?start_radio=1');
 assert.strictEqual(clipboardValue, 'https://youtu.be/dQw4w9WgXcQ');
 clipboardMock.writeText('https://youtu.be/dQw4w9WgXcQ?t=42');

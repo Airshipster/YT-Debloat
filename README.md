@@ -6,6 +6,7 @@ A small personal fork of [b00skit/YT-Debloat](https://github.com/b00skit/YT-Debl
 
 - When **Strip Extra Bloat** is enabled, `start_radio` is removed along with the other extra URL parameters.
 - Links copied from the YouTube player are cleaned before they reach the clipboard.
+- The URL shown in YouTube's share dialog is cleaned before click, focus, or context-menu actions, including browser-native copying of that field.
 - **Detach Playlists** is enabled by default, so `list` and `index` are removed.
 - The video ID (`v`) is preserved. Timestamps (`t`) remain unless the timestamp-removal option is enabled.
 

@@ -151,6 +151,18 @@ function cleanUrl(urlString) {
   }
 }
 
+function cleanShareLinkField() {
+  if (!currentSettings.enabled) return;
+
+  const field = document.getElementById('share-url');
+  if (!field || typeof field.value !== 'string') return;
+
+  const result = cleanUrl(field.value);
+  if (result.changed && result.url !== field.value) {
+    field.value = result.url;
+  }
+}
+
 function publishClipboardSettings() {
   window.postMessage({
     source: 'yt-debloater',
@@ -170,6 +182,8 @@ function publishClipboardSettings() {
 // Run checks on current URL
 function checkAndClean() {
   if (!currentSettings.enabled) return;
+
+  cleanShareLinkField();
 
   const currentUrl = window.location.href;
   if (currentUrl === lastCheckedUrl) return;
@@ -221,6 +235,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 document.addEventListener('yt-navigate-start', checkAndClean);
 document.addEventListener('yt-navigate-finish', checkAndClean);
 document.addEventListener('yt-page-data-updated', checkAndClean);
+document.addEventListener('click', cleanShareLinkField, true);
+document.addEventListener('contextmenu', cleanShareLinkField, true);
+document.addEventListener('focusin', cleanShareLinkField, true);
 
 // Fallback interval (detect external updates/clicks YouTube missed)
 setInterval(checkAndClean, 300);
