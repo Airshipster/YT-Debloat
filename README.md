@@ -26,8 +26,11 @@ This is an unofficial fork maintained for a narrow URL-cleaning change. The orig
 4. Open `chrome://extensions` and turn on **Developer mode**.
 5. Choose **Load unpacked** and select the extracted project folder containing `manifest.json`. Do not select the ZIP file.
 6. Disable the Chrome Web Store copy of YT Debloater to avoid both copies processing the same URL. Refresh open YouTube tabs.
+7. Open this extension's **Details** page and enable **Allow in Incognito** if you use YouTube in Incognito windows. Chrome keeps this permission separate from the extension's general enabled state.
 
 To update, download and extract the latest fork, replace the files in the permanent folder, then reload the extension at `chrome://extensions`. Unpacked builds do not update automatically.
+
+For the Git clone, run `Update-FromGitHub.ps1` to fetch the latest `Airshipster/YT-Debloat` commit. Then press **Reload** on the extension at `chrome://extensions` and refresh open YouTube tabs. Chrome's **Reload** button only reloads the files already on disk; it does not download updates from GitHub.
 
 ## Verify
 

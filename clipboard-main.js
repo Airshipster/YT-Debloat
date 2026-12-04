@@ -48,6 +48,74 @@
     }
   }
 
+  function cleanCopiedData(type, value) {
+    if (typeof value !== 'string') return value;
+
+    if (type === 'text/plain') {
+      const wholeValue = cleanCopiedUrl(value);
+      if (wholeValue !== value) return wholeValue;
+
+      return value.split(/(\r?\n)/).map((line) => cleanCopiedUrl(line)).join('');
+    }
+
+    if (type === 'text/uri-list') {
+      return value.split(/(\r?\n)/).map((line) => cleanCopiedUrl(line)).join('');
+    }
+
+    if (type === 'text/html') {
+      if (!value || !/\bhref\s*=/i.test(value)) return value;
+
+      const parsed = new DOMParser().parseFromString(value, 'text/html');
+      let changed = false;
+
+      for (const element of parsed.querySelectorAll('[href]')) {
+        const original = element.getAttribute('href');
+        const cleaned = cleanCopiedUrl(original);
+        if (cleaned !== original) {
+          element.setAttribute('href', cleaned);
+          changed = true;
+        }
+
+        if (element.textContent.trim() === original && cleaned !== original) {
+          element.textContent = cleaned;
+        }
+      }
+
+      return changed ? parsed.documentElement.outerHTML : value;
+    }
+
+    return value;
+  }
+
+  function cleanClipboardItem(item) {
+    if (!item || !item.types || typeof ClipboardItem !== 'function') return item;
+
+    const representations = {};
+    for (const type of Array.from(item.types)) {
+      representations[type] = Promise.resolve()
+        .then(() => item.getType(type))
+        .then(async (blob) => {
+          if (!settings.enabled || !['text/plain', 'text/uri-list', 'text/html'].includes(type)) {
+            return blob;
+          }
+
+          const original = await blob.text();
+          const cleaned = cleanCopiedData(type, original);
+          return cleaned === original ? blob : new Blob([cleaned], { type: blob.type || type });
+        })
+        .catch(() => item.getType(type));
+    }
+
+    try {
+      const options = item.presentationStyle ? { presentationStyle: item.presentationStyle } : undefined;
+      return options
+        ? new ClipboardItem(representations, options)
+        : new ClipboardItem(representations);
+    } catch {
+      return item;
+    }
+  }
+
   window.addEventListener('message', (event) => {
     const message = event.data;
     if (event.source !== window || event.origin !== window.location.origin ||
@@ -65,12 +133,17 @@
   function cleanCopyEvent(event) {
     if (!settings.enabled || !event.clipboardData) return;
 
-    const original = event.clipboardData.getData('text/plain');
-    const cleaned = cleanCopiedUrl(original);
-    if (cleaned !== original) {
-      event.clipboardData.setData('text/plain', cleaned);
-      event.preventDefault();
+    let changed = false;
+    for (const type of ['text/plain', 'text/uri-list', 'text/html']) {
+      const original = event.clipboardData.getData(type);
+      const cleaned = cleanCopiedData(type, original);
+      if (cleaned !== original) {
+        event.clipboardData.setData(type, cleaned);
+        changed = true;
+      }
     }
+
+    if (changed) event.preventDefault();
   }
 
   document.addEventListener('copy', cleanCopyEvent);
@@ -80,7 +153,7 @@
   const originalWriteText = clipboard?.writeText;
   if (typeof originalWriteText === 'function' && !originalWriteText.__ytDebloaterWrapped) {
     const wrappedWriteText = function (text) {
-      return Reflect.apply(originalWriteText, this, [cleanCopiedUrl(text)]);
+      return Reflect.apply(originalWriteText, this, [cleanCopiedData('text/plain', text)]);
     };
     Object.defineProperty(wrappedWriteText, '__ytDebloaterWrapped', { value: true });
 
@@ -99,6 +172,37 @@
         });
       } catch {
         // The copy-event handler remains as a fallback.
+      }
+    }
+  }
+
+  const originalWrite = clipboard?.write;
+  if (typeof originalWrite === 'function' && !originalWrite.__ytDebloaterWrapped) {
+    const wrappedWrite = function (items) {
+      if (!settings.enabled || !Array.isArray(items)) {
+        return Reflect.apply(originalWrite, this, [items]);
+      }
+
+      const cleanedItems = items.map(cleanClipboardItem);
+      return Reflect.apply(originalWrite, this, [cleanedItems]);
+    };
+    Object.defineProperty(wrappedWrite, '__ytDebloaterWrapped', { value: true });
+
+    try {
+      Object.defineProperty(clipboard, 'write', {
+        configurable: true,
+        writable: true,
+        value: wrappedWrite
+      });
+    } catch {
+      try {
+        Object.defineProperty(Object.getPrototypeOf(clipboard), 'write', {
+          configurable: true,
+          writable: true,
+          value: wrappedWrite
+        });
+      } catch {
+        // Copy-event and writeText handlers remain as fallbacks.
       }
     }
   }

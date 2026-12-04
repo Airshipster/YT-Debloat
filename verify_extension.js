@@ -184,12 +184,53 @@ const clipboardMock = {
   writeText(value) {
     clipboardValue = value;
     return Promise.resolve();
+  },
+  write(items) {
+    clipboardValue = items;
+    return Promise.resolve();
   }
 };
+
+class ClipboardItemMock {
+  constructor(representations, options) {
+    this.representations = representations;
+    this.types = Object.keys(representations);
+    this.presentationStyle = options?.presentationStyle || 'unspecified';
+  }
+
+  getType(type) {
+    return Promise.resolve(this.representations[type]);
+  }
+}
+
+class DOMParserMock {
+  parseFromString(html) {
+    const hrefMatch = html.match(/\bhref=(['"])(.*?)\1/i);
+    const anchorText = html.match(/<a\b[^>]*>([\s\S]*?)<\/a>/i)?.[1] || '';
+    let href = hrefMatch?.[2].replace(/&amp;/g, '&') || '';
+    const anchor = {
+      textContent: anchorText.replace(/&amp;/g, '&'),
+      getAttribute(name) { return name === 'href' ? href : null; },
+      setAttribute(name, value) { if (name === 'href') href = value; }
+    };
+    return {
+      querySelectorAll() { return [anchor]; },
+      documentElement: {
+        get outerHTML() {
+          return `<html><head></head><body><a href="${href}">${anchor.textContent}</a></body></html>`;
+        }
+      }
+    };
+  }
+}
+
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'clipboard-main.js'), 'utf8'), {
   window: windowMock,
   document: documentMock,
   navigator: { clipboard: clipboardMock },
+  ClipboardItem: ClipboardItemMock,
+  DOMParser: DOMParserMock,
+  Blob,
   URL
 });
 
@@ -214,7 +255,12 @@ settingsMessage({
   data: { source: 'yt-debloater', type: 'settings', settings: { removePlaylist: true } }
 });
 
-const copyData = new Map([['text/plain', shortPlaylistUrl]]);
+const copyHtml = `<a href="${shortPlaylistUrl.replace(/&/g, '&amp;')}">${shortPlaylistUrl.replace(/&/g, '&amp;')}</a>`;
+const copyData = new Map([
+  ['text/plain', shortPlaylistUrl],
+  ['text/html', copyHtml],
+  ['text/uri-list', shortPlaylistUrl]
+]);
 let copyPrevented = false;
 const copyEvent = {
   clipboardData: {
@@ -227,8 +273,11 @@ for (const handler of [...eventHandlers['document:copy'], ...eventHandlers['wind
   handler(copyEvent);
 }
 assert.strictEqual(copyData.get('text/plain'), 'https://youtu.be/dQw4w9WgXcQ');
+assert.ok(!copyData.get('text/html').includes('list='));
+assert.ok(!copyData.get('text/html').includes('start_radio='));
+assert.strictEqual(copyData.get('text/uri-list'), 'https://youtu.be/dQw4w9WgXcQ');
 assert.strictEqual(copyPrevented, true);
-console.log('✓ Clipboard API and copy-event links are cleaned.');
+console.log('✓ Clipboard writeText and all copy-event URL representations are cleaned.');
 
 // Test Case 7: Shorts conversion
 const settingsWithShortsConversion = { ...testSettings, convertShortsToVideos: true };
@@ -249,6 +298,48 @@ assert.strictEqual(resExternal.changed, false);
 assert.strictEqual(resExternal.url, urlExternal);
 console.log('✓ Non-YouTube URL left completely intact.');
 
-console.log('\n=========================================');
-console.log('✓ ALL VERIFICATION TESTS PASSED SUCCESSFULLY!');
-console.log('=========================================');
+(async () => {
+  const sourceUrl = 'https://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ&start_radio=1';
+  const image = new Blob(['image'], { type: 'image/png' });
+  const item = new ClipboardItemMock({
+    'text/plain': new Blob([sourceUrl], { type: 'text/plain' }),
+    'text/uri-list': new Blob([sourceUrl], { type: 'text/uri-list' }),
+    'image/png': image
+  }, { presentationStyle: 'inline' });
+
+  await clipboardMock.write([item]);
+  const writtenItem = clipboardValue[0];
+  assert.strictEqual(await (await writtenItem.getType('text/plain')).text(), 'https://youtu.be/dQw4w9WgXcQ');
+  assert.strictEqual(await (await writtenItem.getType('text/uri-list')).text(), 'https://youtu.be/dQw4w9WgXcQ');
+  assert.strictEqual(await (await writtenItem.getType('image/png')).text(), 'image');
+  assert.strictEqual(writtenItem.presentationStyle, 'inline');
+  console.log('✓ Clipboard write removes list/start_radio and preserves other formats.');
+
+  settingsMessage({
+    source: windowMock,
+    origin: windowMock.location.origin,
+    data: { source: 'yt-debloater', type: 'settings', settings: { removePlaylist: false } }
+  });
+  await clipboardMock.write([item]);
+  const playlistPreserved = await (await clipboardValue[0].getType('text/plain')).text();
+  assert.ok(playlistPreserved.includes('list=RDdQw4w9WgXcQ'));
+  assert.ok(!playlistPreserved.includes('start_radio='));
+  settingsMessage({
+    source: windowMock,
+    origin: windowMock.location.origin,
+    data: { source: 'yt-debloater', type: 'settings', settings: { removePlaylist: true } }
+  });
+  console.log('✓ Clipboard settings still control playlist removal.');
+
+  const multiline = 'Watch this\nhttps://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ&start_radio=1';
+  await clipboardMock.writeText(multiline);
+  assert.strictEqual(clipboardValue, 'Watch this\nhttps://youtu.be/dQw4w9WgXcQ');
+  console.log('✓ Multiline clipboard text keeps its label and cleans the URL.');
+
+  console.log('\n=========================================');
+  console.log('✓ ALL VERIFICATION TESTS PASSED SUCCESSFULLY!');
+  console.log('=========================================');
+})().catch((error) => {
+  console.error('✗ Clipboard API verification failed:', error);
+  process.exitCode = 1;
+});
