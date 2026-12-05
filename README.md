@@ -7,6 +7,7 @@ A small personal fork of [b00skit/YT-Debloat](https://github.com/b00skit/YT-Debl
 - When **Strip Extra Bloat** is enabled, `start_radio` is removed along with the other extra URL parameters.
 - Links copied from the YouTube player are cleaned before they reach the clipboard.
 - The URL shown in YouTube's share dialog is cleaned before click, focus, or context-menu actions, including browser-native copying of that field.
+- An optional all-sites helper adds `clipboard-write` to embedded YouTube player iframes on pages where the host site's Permissions Policy permits it.
 - **Detach Playlists** is enabled by default, so `list` and `index` are removed.
 - The video ID (`v`) is preserved. Timestamps (`t`) remain unless the timestamp-removal option is enabled.
 
@@ -31,6 +32,12 @@ This is an unofficial fork maintained for a narrow URL-cleaning change. The orig
 
 To update, download and extract the latest fork, replace the files in the permanent folder, then reload the extension at `chrome://extensions`. Unpacked builds do not update automatically.
 
+### Embedded YouTube players
+
+Some host pages do not grant embedded YouTube players clipboard access, so the player's Share button cannot copy its link. To enable the optional fix, open the extension popup and choose **Enable on all sites**, then accept Chrome's site-access prompt. The helper runs locally and only checks YouTube iframe URLs; it does not read or transmit page content. Reload pages that were already open when enabling the fix.
+
+This opt-in requires access to all sites because embeds can appear on any host. If a host page explicitly denies clipboard access through its response `Permissions-Policy` header, the browser still blocks the iframe; the extension cannot override that restriction.
+
 For the Git clone, run `Update-FromGitHub.ps1` to fetch the latest `Airshipster/YT-Debloat` commit. Then press **Reload** on the extension at `chrome://extensions` and refresh open YouTube tabs. Chrome's **Reload** button only reloads the files already on disk; it does not download updates from GitHub.
 
 ## Verify
@@ -39,4 +46,5 @@ Run the URL-cleaning tests with:
 
 ```bash
 node verify_extension.js
+node verify_embed_permissions.js
 ```

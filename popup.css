@@ -300,6 +300,43 @@ input:checked + .slider:before {
   padding-bottom: 10px;
 }
 
+.embed-fix {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 12px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.embed-fix h2 {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.embed-fix p,
+.embed-fix-status {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.embed-fix .permission-note {
+  color: #c5ccd8;
+}
+
+.embed-fix .secondary-btn {
+  justify-self: start;
+  font-size: 11px;
+  padding: 7px 10px;
+}
+
+.embed-fix-status {
+  min-height: 14px;
+}
+
 .setting-item {
   display: flex;
   justify-content: space-between;

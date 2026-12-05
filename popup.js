@@ -27,6 +27,11 @@ const btnResetStats = document.getElementById('btn-reset-stats');
 const sandboxInput = document.getElementById('sandbox-input');
 const sandboxCleanBtn = document.getElementById('sandbox-clean-btn');
 const sandboxStatus = document.getElementById('sandbox-status-text');
+const embedFixButton = document.getElementById('toggle-embed-fix');
+const embedFixStatus = document.getElementById('embed-fix-status');
+
+const ALL_SITES_PERMISSION = { origins: ['<all_urls>'] };
+const EMBED_FIX_SCRIPT_ID = 'youtube-embed-clipboard-permission';
 
 // Settings inputs
 const settingsInputs = [
@@ -47,6 +52,7 @@ let activeSettings = { ...defaultSettings };
 // Initialize popup
 document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
+  refreshEmbeddedPlayerPermissionFix();
   setupNavigation();
   setupEventListeners();
 });
@@ -137,6 +143,7 @@ function setupEventListeners() {
 
   // Sandbox clean button
   sandboxCleanBtn.addEventListener('click', performSandboxClean);
+  embedFixButton.addEventListener('click', toggleEmbeddedPlayerPermissionFix);
   sandboxInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
       performSandboxClean();
@@ -151,6 +158,71 @@ function setupEventListeners() {
       statCountValue.textContent = activeSettings.totalCleanedCount || 0;
     }
   });
+}
+
+async function refreshEmbeddedPlayerPermissionFix() {
+  try {
+    const granted = await chrome.permissions.contains(ALL_SITES_PERMISSION);
+    const settings = await new Promise((resolve) => chrome.storage.local.get('settings', resolve));
+    const masterEnabled = settings.settings?.enabled !== false;
+    let scripts = await chrome.scripting.getRegisteredContentScripts({
+      ids: [EMBED_FIX_SCRIPT_ID]
+    });
+    if (granted && scripts.length === 0) {
+      const result = await chrome.runtime.sendMessage({ action: 'syncEmbeddedPlayerPermissionFix' });
+      if (result?.success) {
+        scripts = await chrome.scripting.getRegisteredContentScripts({
+          ids: [EMBED_FIX_SCRIPT_ID]
+        });
+      }
+    }
+
+    embedFixButton.dataset.enabled = String(granted);
+    embedFixButton.textContent = granted ? 'Disable for all sites' : 'Enable on all sites';
+    if (granted && !masterEnabled) {
+      embedFixStatus.textContent = 'Permission saved, but the extension is turned off.';
+    } else if (granted && scripts.length > 0) {
+      embedFixStatus.textContent = 'Enabled. Reload already open pages with embedded videos.';
+    } else if (granted) {
+      embedFixStatus.textContent = 'Permission is granted, but the page helper is not registered yet.';
+    } else {
+      embedFixStatus.textContent = 'Off. Enable it once to support embedded players across sites.';
+    }
+  } catch (error) {
+    embedFixButton.disabled = true;
+    embedFixStatus.textContent = 'Could not check browser permission.';
+    console.error('YouTube Debloater: Could not read embed permission state.', error);
+  }
+}
+
+async function toggleEmbeddedPlayerPermissionFix() {
+  embedFixButton.disabled = true;
+  embedFixStatus.textContent = 'Updating permission…';
+
+  try {
+    if (embedFixButton.dataset.enabled === 'true') {
+      await chrome.permissions.remove(ALL_SITES_PERMISSION);
+      await chrome.runtime.sendMessage({ action: 'syncEmbeddedPlayerPermissionFix' });
+      embedFixStatus.textContent = 'Disabled. Reload open pages to remove the change from existing embeds.';
+    } else {
+      const permissionRequest = chrome.permissions.request(ALL_SITES_PERMISSION);
+      const accepted = await permissionRequest;
+      if (!accepted) {
+        embedFixStatus.textContent = 'Permission not granted; embedded players were not changed.';
+        return;
+      }
+
+      const result = await chrome.runtime.sendMessage({ action: 'syncEmbeddedPlayerPermissionFix' });
+      if (!result?.success) throw new Error(result?.error || 'Could not register the page helper.');
+      embedFixStatus.textContent = 'Enabled. Reload already open pages with embedded videos.';
+    }
+  } catch (error) {
+    embedFixStatus.textContent = 'Could not update the permission. See the extension error details.';
+    console.error('YouTube Debloater: Could not update embed permission.', error);
+  } finally {
+    embedFixButton.disabled = false;
+    await refreshEmbeddedPlayerPermissionFix();
+  }
 }
 
 // Save settings helper

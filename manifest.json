@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "YT Debloater (Fork)",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "YT Debloater (Fork): cleans copied YouTube video URLs.",
   "incognito": "spanning",
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
+  "optional_host_permissions": ["<all_urls>"],
   "host_permissions": [
     "https://*.youtube.com/*",
     "https://youtube.com/*",
